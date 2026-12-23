@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chansonnier Basque - Euskal Kantutegia</title>
+    <title>Chansonnier basco-béarnais</title>
     <link class="apple-touch-icon" href="icon-192.png">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#065f46">
@@ -18,14 +18,42 @@
         /* Hauteur de ligne absolue et stricte pour garantir l'alignement parfait entre colonnes */
         .lyrics-box p { margin-bottom: 1.5rem; line-height: 1.75rem; font-family: Georgia, Cambria, serif; text-align: center; }
         
-        /* Neutralisation de l'impact du gras sur l'interlignage */
-        strong, b { color: #b45309; font-weight: 800; font-size: 1.05em; font-style: normal; display: inline-block; line-height: inherit; margin-top: -1px; margin-bottom: -1px; } 
-        u { text-decoration: underline; text-underline-offset: 4px; font-weight: 500; } 
+        /* Gras : display inline pour que le soulignement <u> continue proprement sous les lettres en gras */
+        strong, b { color: #b45309; font-weight: 800; font-style: normal; line-height: 1; } 
+        u { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; font-weight: 500; }
+        u strong, u b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
         em, i { font-style: italic; }
         
-        /* Style du refrain multi-lignes */
-        .refrain-style { display: block; width: 100%; font-style: italic; color: #4b5563; font-weight: 500; } 
+        /* Style du refrain multi-lignes avec encadré subtil pour le mettre en exergue */
+        .refrain-block {
+            background-color: rgba(15, 23, 42, 0.055);
+            border-left: 3px solid rgba(71, 85, 105, 0.35);
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            margin: 0.25rem -0.5rem 1.5rem -0.5rem;
+        }
+        .refrain-style { display: block; width: 100%; font-style: italic; color: #334155; font-weight: 500; } 
         .refrain-style strong, .refrain-style b { font-style: italic; }
+
+        /* Notes de bas de page en exposant */
+        .footnote-ref {
+            font-size: 0.68em;
+            vertical-align: super;
+            line-height: 0;
+            margin-left: 1px;
+            color: #047857;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            padding: 0 2px;
+            border-radius: 3px;
+        }
+        .footnote-ref:hover { background-color: #d1fae5; }
+        .footnote-highlight { background-color: #fef08a !important; transition: background-color 0.6s ease; }
+
+        /* Défilement discret pour les champs longs (Origine, Parolier...) */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
         /* Gestion de la césure à trois états contrôlée par JS */
         .caesura-none .caesura-br { display: none; }
@@ -41,21 +69,38 @@
 <body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
 
     <!-- En-tête -->
-    <header class="bg-emerald-800 text-white shadow-md p-4 flex items-center justify-between z-10 shrink-0 select-none">
-        <div class="flex items-center gap-4">
-            <h1 class="text-lg md:text-2xl font-bold tracking-wide flex items-center gap-2">
-                <i class="fa-solid fa-music text-emerald-300"></i> Chansonnier Basque
+    <header class="bg-emerald-800 text-white shadow-md p-3 md:p-4 flex items-center justify-between gap-2 z-10 shrink-0 select-none">
+        <div class="flex items-center gap-3 min-w-0">
+            <h1 id="appTitle" onclick="handleSecretTitleClick()" class="text-base md:text-2xl font-bold tracking-wide flex items-center gap-2 cursor-pointer truncate" title="Chansonnier basco-béarnais">
+                <i class="fa-solid fa-music text-emerald-300 shrink-0"></i>
+                <span id="i18n-appTitle" class="truncate">Chansonnier basco-béarnais</span>
             </h1>
-            <button id="toggleSidebarBtn" onclick="toggleSidebar()" class="hidden md:flex items-center gap-2 bg-emerald-900/60 hover:bg-emerald-950 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-700/50 transition">
+            <button id="toggleSidebarBtn" onclick="toggleSidebar()" class="hidden md:flex items-center gap-2 bg-emerald-900/60 hover:bg-emerald-950 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-700/50 transition shrink-0">
                 <i id="toggleSidebarIcon" class="fa-solid fa-angles-left"></i> <span id="toggleSidebarText">Masquer la liste</span>
             </button>
         </div>
-        <div class="flex items-center gap-3">
-            <span id="connectionStatus" class="text-[10px] md:text-xs bg-emerald-950/50 px-2.5 py-1 rounded-full border border-emerald-600/30">
+        <div class="flex items-center gap-2 shrink-0">
+            <!-- Indicateur de déverrouillage audio caché (visible uniquement une fois débloqué) -->
+            <button id="lockAudioBtn" onclick="lockSecretAudio()" class="hidden text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 px-2 py-1.5 rounded-lg border border-amber-400/30 transition" title="Verrouiller l'audio local">
+                <i class="fa-solid fa-lock-open"></i>
+            </button>
+
+            <!-- Sélecteur de langue FR / EU -->
+            <div class="flex items-center bg-emerald-950/60 rounded-lg p-0.5 border border-emerald-700/50 text-[11px] font-bold">
+                <button id="langBtn-fr" onclick="setLanguage('fr')" class="px-2 py-1 rounded-md transition">FR</button>
+                <button id="langBtn-eu" onclick="setLanguage('eu')" class="px-2 py-1 rounded-md transition">EU</button>
+            </div>
+
+            <!-- Bouton À propos -->
+            <button onclick="openAboutModal()" class="w-8 h-8 flex items-center justify-center rounded-lg bg-emerald-900/60 hover:bg-emerald-950 border border-emerald-700/50 transition" aria-label="À propos">
+                <i class="fa-solid fa-circle-info text-emerald-200"></i>
+            </button>
+
+            <span id="connectionStatus" class="hidden sm:inline-flex items-center text-[10px] md:text-xs bg-emerald-950/50 px-2.5 py-1 rounded-full border border-emerald-600/30">
                 <i class="fa-solid fa-sync fa-spin mr-1 text-emerald-400"></i> Chargement...
             </span>
             <button id="installBtn" class="hidden text-xs bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-3 py-1.5 rounded-lg transition shadow-md flex items-center gap-1">
-                <i class="fa-solid fa-download"></i> Installer l'app
+                <i class="fa-solid fa-download"></i> <span id="i18n-install">Installer</span>
             </button>
         </div>
     </header>
@@ -80,7 +125,7 @@
             
             <div id="songList" class="flex-1 overflow-y-auto divide-y divide-slate-100">
                 <div class="p-8 text-center text-slate-500">
-                    <i class="fa-solid fa-spinner fa-spin text-2xl text-emerald-600 mb-2 block"></i> Chargement...
+                    <i class="fa-solid fa-spinner fa-spin text-2xl text-emerald-600 mb-2 block"></i> <span id="i18n-loading">Chargement...</span>
                 </div>
             </div>
         </aside>
@@ -89,15 +134,278 @@
         <main id="detailPanel" class="hidden md:flex flex-1 bg-slate-50 overflow-y-auto p-4 md:p-8 flex flex-col justify-center items-center text-slate-400 select-none">
             <div class="text-center">
                 <i class="fa-solid fa-music text-6xl mb-4 text-slate-200"></i>
-                <p class="text-lg font-medium text-slate-500">Sélectionnez une chanson pour l'afficher</p>
+                <p id="i18n-selectPrompt" class="text-lg font-medium text-slate-500">Sélectionnez une chanson pour l'afficher</p>
             </div>
         </main>
     </div>
 
+    <!-- MODALE À PROPOS -->
+    <div id="aboutModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between p-4 border-b border-slate-200 bg-emerald-800 text-white">
+                <h2 id="i18n-aboutTitle" class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-book-open text-emerald-300"></i> À propos</h2>
+                <button onclick="closeAboutModal()" class="w-8 h-8 rounded-lg hover:bg-emerald-700 flex items-center justify-center transition"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="aboutContent" class="p-5 overflow-y-auto text-sm text-slate-700 space-y-3 leading-relaxed"></div>
+            <div class="p-3 border-t border-slate-200 bg-slate-50 text-right">
+                <button onclick="closeAboutModal()" id="i18n-close" class="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE CODE PIN (Audio caché) -->
+    <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xs w-full p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="i18n-pinTitle" class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-key text-amber-500"></i> Accès audio avancé</h3>
+                <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="password" id="pinInput" inputmode="numeric" maxlength="10" placeholder="Code PIN"
+                   class="w-full px-3 py-2 border border-slate-300 rounded-lg text-center text-lg tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <p id="pinError" class="hidden text-xs text-red-600 text-center font-medium"></p>
+            <button onclick="submitPin()" id="i18n-pinSubmit" class="w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg transition">Valider</button>
+        </div>
+    </div>
+
     <script>
+        // ============================================================
+        // 1. CONFIGURATION & TRADUCTIONS CENTRALISÉES (I18N)
+        // Pour modifier un texte ou ajouter le gascon ('oc'), éditez uniquement ici.
+        // ============================================================
         const SPREADSHEET_ID = '1q_4V-Mv_vxYpR6Dyt58jGec6u8nelQaXmkn3yu8xTak';
         const SPREADSHEET_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json`;
+        const SECRET_PIN = '1234'; // Code PIN débloqué après 5 clics sur le titre
 
+        const I18N = {
+            fr: {
+                appTitle: 'Chansonnier basco-béarnais',
+                hideList: 'Masquer la liste',
+                showList: 'Afficher la liste',
+                loading: 'Chargement...',
+                loadedOffline: 'Chargé (Hors-ligne)',
+                synced: 'Synchronisé',
+                install: 'Installer',
+                searchPlaceholder: 'Rechercher un chant, auteur...',
+                allDialects: 'Tous les dialectes',
+                noSongs: 'Aucun chant trouvé',
+                selectPrompt: "Sélectionnez une chanson pour l'afficher",
+                offlineError: 'Connexion requise au premier démarrage.',
+                unknownArtist: 'Artiste inconnu',
+                back: 'Retour',
+                authorComposer: 'Auteur & Compositeur',
+                lyricist: 'Parolier (Koblakaria)',
+                composer: 'Compositeur (Hontzalea)',
+                origin: 'Origine',
+                year: 'Année',
+                tabLyrics: 'Paroles',
+                tabPhonetic: 'Phonétique',
+                tabTranslation: 'Traduction',
+                colLyricsTitle: 'Oraiko idazkera',
+                colLyricsBadge: 'Original',
+                colPhoneticTitle: 'Ahozkatzeko idazkera',
+                colPhoneticBadge: 'Phonétique',
+                colTranslationTitle: 'Traduction',
+                colTranslationBadge: 'Français',
+                lyricsPending: 'Paroles en cours de saisie...',
+                notesTitle: 'Notes & commentaires',
+                sheetTitle: 'Partition',
+                openSheet: 'Voir / Télécharger la partition (PDF)',
+                mediaTitle: 'Interprétation & Enregistrements',
+                versionVideo: 'Version #{n} (Vidéo)',
+                versionAudio: 'Version #{n} (Audio)',
+                versionMulti: 'Lecteur multi-voix #{n}',
+                voice1: 'Voix 1',
+                voice2: 'Voix 2',
+                bothVoices: 'Les 2',
+                linkLabel: 'Lien #{n}',
+                close: 'Fermer',
+                aboutTitle: 'À propos & choix éditoriaux',
+                aboutHtml: `
+                    <p>Ce chansonnier rassemble des chants basques, gascons/béarnais et français dans un esprit de transmission et d'apprentissage.</p>
+                    <h3 class="font-bold text-slate-900 pt-2">Conventions de lecture</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Texte en gras</strong> : indique l'accent tonique ou une prononciation particulière en phonétique.</li>
+                        <li><u>Texte souligné</u> : met en évidence une syllabe ou un passage important.</li>
+                        <li><em>Bloc encadré en italique</em> : identifie les refrains.</li>
+                        <li><strong>Numéros en exposant (¹)</strong> : cliquez dessus pour accéder directement à la note correspondante en bas du chant.</li>
+                    </ul>
+                    <h3 class="font-bold text-slate-900 pt-2">Éditer ce texte</h3>
+                    <p class="text-xs text-slate-500">Modifiez simplement la clé <code>aboutHtml</code> dans l'objet <code>I18N</code> du fichier <code>index.html</code>.</p>
+                `,
+                pinTitle: 'Accès audio avancé',
+                pinSubmit: 'Valider',
+                pinError: 'Code incorrect.',
+                audioUnlocked: 'Audio local déverrouillé'
+            },
+            eu: {
+                appTitle: 'Euskal-Biarnesezko Kantutegia',
+                hideList: 'Zerrenda ezkutatu',
+                showList: 'Zerrenda erakutsi',
+                loading: 'Kargatzen...',
+                loadedOffline: 'Kargaturik (Offline)',
+                synced: 'Sinkronizatua',
+                install: 'Instalatu',
+                searchPlaceholder: 'Kantu edo egile bat bilatu...',
+                allDialects: 'Euskalki / hizkuntza guztiak',
+                noSongs: 'Ez da kanturik aurkitu',
+                selectPrompt: 'Hautatu kantu bat ikusteko',
+                offlineError: 'Konexioa beharrezkoa da lehen abiaraztean.',
+                unknownArtist: 'Egile ezezaguna',
+                back: 'Itzuli',
+                authorComposer: 'Hitzak eta Musika',
+                lyricist: 'Hitzak (Koblakaria)',
+                composer: 'Musika (Hontzalea)',
+                origin: 'Jatorria',
+                year: 'Urtea',
+                tabLyrics: 'Hitzak',
+                tabPhonetic: 'Ahoskera',
+                tabTranslation: 'Itzulpena',
+                colLyricsTitle: 'Oraiko idazkera',
+                colLyricsBadge: 'Jatorrizkoa',
+                colPhoneticTitle: 'Ahozkatzeko idazkera',
+                colPhoneticBadge: 'Fonetika',
+                colTranslationTitle: 'Frantsesera ützülpena',
+                colTranslationBadge: 'Frantsesez',
+                lyricsPending: 'Hitzak sartzen ari dira...',
+                notesTitle: 'Oharrak eta iruzkinak',
+                sheetTitle: 'Partizioa',
+                openSheet: 'Partizioa ikusi / deskargatu (PDF)',
+                mediaTitle: 'Grabaketak eta Entzuteko',
+                versionVideo: '#{n} bertsioa (Bideoa)',
+                versionAudio: '#{n} bertsioa (Audioa)',
+                versionMulti: 'Bi ahotsetako #{n} irakurgailua',
+                voice1: '1. ahotsa',
+                voice2: '2. ahotsa',
+                bothVoices: 'Biak',
+                linkLabel: '#{n} esteka',
+                close: 'Itxi',
+                aboutTitle: 'Honi buruz eta irizpideak',
+                aboutHtml: `
+                    <p>Kantutegi honek euskal, gaskoi/biarnes eta frantses kantuak biltzen ditu, transmisioa eta ikasketa errazteko.</p>
+                    <h3 class="font-bold text-slate-900 pt-2">Irakurketa arauak</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Letra lodia</strong>: azentua edo ahoskera berezia adierazten du fonetikan.</li>
+                        <li><u>Azpimarratua</u>: silaba edo pasarte garrantzitsu bat nabarmentzen du.</li>
+                        <li><em>Etzana eta koadroan</em>: errepikak (leloak) adierazten ditu.</li>
+                        <li><strong>Goi-indize zenbakiak (¹)</strong>: klikatu beheko oharra zuzenean ikusteko.</li>
+                    </ul>
+                `,
+                pinTitle: 'Audio sarbide aurreratua',
+                pinSubmit: 'Baieztatu',
+                pinError: 'Kode okerra.',
+                audioUnlocked: 'Tokiko audioa desblokeatua'
+            }
+            // Futur ajout : oc: { ... }
+        };
+
+        let currentLang = localStorage.getItem('chansonnier_lang') || 'fr';
+        if (!I18N[currentLang]) currentLang = 'fr';
+        let secretAudioUnlocked = sessionStorage.getItem('chansonnier_audio_unlocked') === 'true';
+        let titleClickCount = 0;
+        let titleClickTimer = null;
+
+        function t(key, vars = {}) {
+            let str = (I18N[currentLang] && I18N[currentLang][key]) || I18N.fr[key] || key;
+            for (const k in vars) str = str.replace(`{${k}}`, vars[k]);
+            return str;
+        }
+
+        function setLanguage(lang) {
+            if (!I18N[lang]) return;
+            currentLang = lang;
+            localStorage.setItem('chansonnier_lang', lang);
+            applyTranslations();
+            populateDialectFilter();
+            renderSongList();
+            if (activeSongId) selectSong(activeSongId);
+        }
+
+        function applyTranslations() {
+            document.documentElement.lang = currentLang;
+            document.title = t('appTitle');
+            const setTxt = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = t(key); };
+            setTxt('i18n-appTitle', 'appTitle');
+            setTxt('i18n-install', 'install');
+            setTxt('i18n-loading', 'loading');
+            setTxt('i18n-selectPrompt', 'selectPrompt');
+            setTxt('i18n-close', 'close');
+            setTxt('i18n-pinSubmit', 'pinSubmit');
+
+            const aboutTitle = document.getElementById('i18n-aboutTitle');
+            if (aboutTitle) aboutTitle.innerHTML = `<i class="fa-solid fa-book-open text-emerald-300"></i> ${t('aboutTitle')}`;
+            const pinTitle = document.getElementById('i18n-pinTitle');
+            if (pinTitle) pinTitle.innerHTML = `<i class="fa-solid fa-key text-amber-500"></i> ${t('pinTitle')}`;
+
+            const search = document.getElementById('searchInput');
+            if (search) search.placeholder = t('searchPlaceholder');
+
+            const sidebar = document.getElementById('sidebar');
+            const isClosed = sidebar && sidebar.classList.contains('md:hidden');
+            const btnText = document.getElementById('toggleSidebarText');
+            if (btnText) btnText.textContent = isClosed ? t('showList') : t('hideList');
+
+            ['fr', 'eu'].forEach(l => {
+                const b = document.getElementById(`langBtn-${l}`);
+                if (!b) return;
+                b.className = l === currentLang ? 'px-2 py-1 rounded-md bg-white text-emerald-900 shadow-sm' : 'px-2 py-1 rounded-md text-emerald-200 hover:text-white';
+            });
+
+            const lockBtn = document.getElementById('lockAudioBtn');
+            if (lockBtn) lockBtn.classList.toggle('hidden', !secretAudioUnlocked);
+        }
+
+        // Modale À propos
+        function openAboutModal() {
+            document.getElementById('aboutContent').innerHTML = t('aboutHtml');
+            document.getElementById('aboutModal').classList.remove('hidden');
+        }
+        function closeAboutModal() {
+            document.getElementById('aboutModal').classList.add('hidden');
+        }
+
+        // Déblocage secret audio local (5 clics sur le titre)
+        function handleSecretTitleClick() {
+            titleClickCount++;
+            clearTimeout(titleClickTimer);
+            titleClickTimer = setTimeout(() => { titleClickCount = 0; }, 1200);
+            if (titleClickCount >= 5) {
+                titleClickCount = 0;
+                document.getElementById('pinError').classList.add('hidden');
+                document.getElementById('pinInput').value = '';
+                document.getElementById('pinModal').classList.remove('hidden');
+                setTimeout(() => document.getElementById('pinInput').focus(), 100);
+            }
+        }
+        function closePinModal() {
+            document.getElementById('pinModal').classList.add('hidden');
+        }
+        function submitPin() {
+            const val = document.getElementById('pinInput').value.trim();
+            if (val === SECRET_PIN) {
+                secretAudioUnlocked = true;
+                sessionStorage.setItem('chansonnier_audio_unlocked', 'true');
+                closePinModal();
+                applyTranslations();
+                if (activeSongId) selectSong(activeSongId);
+            } else {
+                const err = document.getElementById('pinError');
+                err.textContent = t('pinError');
+                err.classList.remove('hidden');
+            }
+        }
+        function lockSecretAudio() {
+            secretAudioUnlocked = false;
+            sessionStorage.removeItem('chansonnier_audio_unlocked');
+            applyTranslations();
+            if (activeSongId) selectSong(activeSongId);
+        }
+        document.getElementById('pinInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submitPin();
+        });
+
+        // ============================================================
+        // 2. LOGIQUE PRINCIPALE DU CHANSONNIER
+        // ============================================================
         let songs = [];
         let activeSongId = null;
         let activeMobileTab = 'lyrics';
@@ -124,7 +432,15 @@
                 return { bg: 'bg-amber-100', text: 'text-amber-800', border: 'border-amber-600', lightBg: 'bg-amber-50/40', hoverBg: 'hover:bg-amber-50/50', accentText: 'text-amber-700' };
             }
             if (d.includes('batua') || d.includes('commun') || d.includes('unifié')) {
-                return { bg: 'bg-teal-100', text: 'text-teal-800', border: 'border-teal-600', lightBg: 'bg-teal-50/40', hoverBg: 'hover:bg-emerald-50/50', accentText: 'text-teal-700' };
+                return { bg: 'bg-teal-100', text: 'text-teal-800', border: 'border-teal-600', lightBg: 'bg-teal-50/40', hoverBg: 'hover:bg-teal-50/50', accentText: 'text-teal-700' };
+            }
+            // Nouveaux : Gascon / Béarnais / Occitan
+            if (d.includes('gasc') || d.includes('béarn') || d.includes('bearn') || d.includes('occitan') || d.includes('biarn')) {
+                return { bg: 'bg-orange-100', text: 'text-orange-800', border: 'border-orange-600', lightBg: 'bg-orange-50/40', hoverBg: 'hover:bg-orange-50/50', accentText: 'text-orange-700' };
+            }
+            // Nouveau : Français
+            if (d.includes('fran') || d.includes('frants')) {
+                return { bg: 'bg-sky-100', text: 'text-sky-800', border: 'border-sky-600', lightBg: 'bg-sky-50/40', hoverBg: 'hover:bg-sky-50/50', accentText: 'text-sky-700' };
             }
             return { bg: 'bg-slate-100', text: 'text-slate-800', border: 'border-slate-600', lightBg: 'bg-slate-50/40', hoverBg: 'hover:bg-slate-50/50', accentText: 'text-slate-700' };
         }
@@ -159,6 +475,12 @@
                     if (kLower.includes('utzulp') || kLower.includes('utzilp') || kLower.includes('traduc') || kLower.includes('franca') || kLower.includes('frantses')) return song[key];
                 }
             }
+            if (kTarget.includes('partition') || kTarget.includes('partizio')) {
+                for (let key in song) {
+                    const kLower = key.toLowerCase();
+                    if (kLower.includes('partition') || kLower.includes('partizio') || kLower.includes('score') || kLower.includes('pdf')) return song[key];
+                }
+            }
             return '';
         }
 
@@ -187,7 +509,7 @@
             sidebar.classList.toggle('md:hidden');
             const isClosed = sidebar.classList.contains('md:hidden');
             
-            if (btnText) btnText.textContent = isClosed ? "Afficher la liste" : "Masquer la liste";
+            if (btnText) btnText.textContent = isClosed ? t('showList') : t('hideList');
             if (btnIcon) btnIcon.className = isClosed ? "fa-solid fa-angles-right" : "fa-solid fa-angles-left";
             
             setTimeout(checkCaesuras, 60);
@@ -198,7 +520,7 @@
             if (cached) {
                 try {
                     songs = JSON.parse(cached); populateDialectFilter(); renderSongList();
-                    document.getElementById('connectionStatus').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Chargé (Hors-ligne)`;
+                    document.getElementById('connectionStatus').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> ${t('loadedOffline')}`;
                 } catch(e) {}
             }
             try {
@@ -218,17 +540,17 @@
                 fetchedSongs.sort((a, b) => getSongField(a, 'Izenbürüa').toString().toLowerCase().localeCompare(getSongField(b, 'Izenbürüa').toString().toLowerCase(), 'fr'));
                 songs = fetchedSongs; localStorage.setItem('chansonnier_songs', JSON.stringify(songs));
                 populateDialectFilter(); renderSongList();
-                document.getElementById('connectionStatus').innerHTML = `<i class="fa-solid fa-cloud text-emerald-400 mr-1"></i> Synchronisé`;
+                document.getElementById('connectionStatus').innerHTML = `<i class="fa-solid fa-cloud text-emerald-400 mr-1"></i> ${t('synced')}`;
             } catch (error) {
                 if (songs.length === 0) {
-                    document.getElementById('songList').innerHTML = `<div class="p-8 text-red-600 text-sm text-center font-medium"><i class="fa-solid fa-wifi-slash text-2xl mb-2 block"></i> Connexion requise au premier démarrage.</div>`;
+                    document.getElementById('songList').innerHTML = `<div class="p-8 text-red-600 text-sm text-center font-medium"><i class="fa-solid fa-wifi-slash text-2xl mb-2 block"></i> ${t('offlineError')}</div>`;
                 }
             }
         }
 
         function populateDialectFilter() {
             const select = document.getElementById('dialectFilter'); const currentVal = select.value;
-            select.innerHTML = '<option value="">Tous les dialectes</option>';
+            select.innerHTML = `<option value="">${t('allDialects')}</option>`;
             [...new Set(songs.map(s => getSongField(s, 'Eüskalkia')).filter(Boolean))].sort().forEach(d => {
                 const opt = document.createElement('option'); opt.value = d; opt.textContent = d;
                 if (d === currentVal) opt.selected = true; select.appendChild(opt);
@@ -238,19 +560,19 @@
         function renderSongList(filteredSongs = songs) {
             const listEl = document.getElementById('songList');
             if (filteredSongs.length === 0) {
-                listEl.innerHTML = `<div class="p-8 text-center text-slate-400 text-sm">Aucun chant trouvé</div>`; return;
+                listEl.innerHTML = `<div class="p-8 text-center text-slate-400 text-sm">${t('noSongs')}</div>`; return;
             }
             listEl.innerHTML = filteredSongs.map(song => {
                 const title = getSongField(song, 'Izenbürüa');
                 const author = getSongField(song, 'Koblakaria').toString().trim();
                 const composer = getSongField(song, 'Hontzalea').toString().trim();
-                let creditsText = (author && composer && author.toLowerCase() === composer.toLowerCase()) ? author : (author && composer ? `${author} | ${composer}` : (author || composer || 'Artiste inconnu'));
+                let creditsText = (author && composer && author.toLowerCase() === composer.toLowerCase()) ? author : (author && composer ? `${author} | ${composer}` : (author || composer || t('unknownArtist')));
                 const dialect = getSongField(song, 'Eüskalkia'); const style = getDialectStyle(dialect); const isSelected = activeSongId === song['ID'];
                 return `
                     <button onclick="selectSong(${song['ID']})" class="w-full text-left p-4 ${style.hoverBg} focus:outline-none focus:bg-slate-100/50 transition border-l-4 ${isSelected ? style.border : 'border-transparent'} ${isSelected ? style.lightBg : ''} block">
                         <div class="font-bold text-slate-800 text-sm md:text-base">${title}</div>
                         <div class="flex items-center justify-between mt-1 gap-2">
-                            <span class="text-xs text-slate-500 truncate max-w-[75%]">${creditsText}</span>
+                            <span class="text-xs text-slate-500 overflow-x-auto whitespace-nowrap no-scrollbar max-w-[75%]">${creditsText}</span>
                             ${dialect ? `<span class="text-[10px] ${style.bg} ${style.text} px-2 py-0.5 rounded-full font-semibold shrink-0">${dialect}</span>` : ''}
                         </div>
                     </button>
@@ -266,28 +588,35 @@
             }));
         }
 
+        function scrollToNote(num) {
+            const noteEl = document.getElementById(`footnote-${num}`) || document.getElementById('notesSection');
+            if (!noteEl) return;
+            noteEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            noteEl.classList.add('footnote-highlight');
+            setTimeout(() => noteEl.classList.remove('footnote-highlight'), 1800);
+        }
+
         function formatLyrics(text) {
-            if (!text || text.toString().trim() === '') return '<p class="text-slate-400 italic select-none">Paroles en cours de saisie...</p>';
+            if (!text || text.toString().trim() === '') return `<p class="text-slate-400 italic select-none">${t('lyricsPending')}</p>`;
             
             let safeText = text.toString().replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
-            // ÉTAPE 1 : Identification et isolation ciblée des zones de refrains (#...#) sans injecter de balises intermédiaires textuelles
-            // On sépare temporairement le texte selon les dièses pour poser notre logique structurelle
+            // ÉTAPE 1 : Isolation des blocs refrains (#...#)
             const parts = safeText.split('#');
             let builtParagraphsText = '';
-            
             for (let i = 0; i < parts.length; i++) {
                 if (i % 2 === 1) {
-                    // C'est un bloc refrain. On marque chaque ligne avec un préfixe invisible à la césure pour s'en souvenir plus tard
                     const lines = parts[i].split('\n');
-                    const refrainMarked = lines.map(l => `::REFRAIN_LINE::${l}`).join('\n');
-                    builtParagraphsText += refrainMarked;
+                    builtParagraphsText += lines.map(l => `::REFRAIN_LINE::${l}`).join('\n');
                 } else {
                     builtParagraphsText += parts[i];
                 }
             }
 
-            // ÉTAPE 2 : Traitement des autres styles HTML standards
+            // ÉTAPE 2 : Notes en exposant {1}, {2}...
+            builtParagraphsText = builtParagraphsText.replace(/\{(\d+)\}/g, '<a href="javascript:void(0)" onclick="scrollToNote($1)" class="footnote-ref">$1</a>');
+
+            // ÉTAPE 3 : Gras et souligné (fonctionne même imbriqués [ ... *...* ... ])
             builtParagraphsText = builtParagraphsText.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>'); 
             builtParagraphsText = builtParagraphsText.replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
             builtParagraphsText = builtParagraphsText.replace(/\[([^\]]+)\]/g, '<u>$1</u>');
@@ -295,38 +624,50 @@
             const paragraphs = builtParagraphsText.split(/\n\n+/);
             const htmlParagraphs = paragraphs.map(p => {
                 const lines = p.split('\n');
+                let hasRefrain = false;
 
                 const processedLines = lines.map(line => {
                     let currentLine = line;
                     let isRefrainLine = false;
 
-                    // Détection et retrait propre du marqueur interne de refrain
                     if (currentLine.startsWith('::REFRAIN_LINE::')) {
                         isRefrainLine = true;
+                        hasRefrain = true;
                         currentLine = currentLine.replace('::REFRAIN_LINE::', '');
                     }
 
-                    // ÉTAPE 3 : Détection précise de la césure / (Même dans le refrain ré-isolé)
                     let isCaesura = /(?<!<)\//.test(currentLine);
                     if (isCaesura) {
                         currentLine = currentLine.replace(/\s*(?<!<)\/\s*/g, '<br class="caesura-br"><span class="caesura-space"> </span>');
                     }
 
-                    // Application propre des styles de refrain s'il y a lieu
                     if (isRefrainLine) {
                         currentLine = `<span class="refrain-style">${currentLine}</span>`;
                     }
 
-                    // Rendu final du bloc de ligne (Césure dynamique ou Vers standard)
                     if (isCaesura) {
                         return `<span class="verse-line-caesura block caesura-none">${currentLine}</span>`;
                     }
                     return `<span class="block">${currentLine}</span>`;
                 });
-                return `<p>${processedLines.join('')}</p>`;
+
+                return `<p class="${hasRefrain ? 'refrain-block' : ''}">${processedLines.join('')}</p>`;
             });
             
             return `<div class="lyrics-box text-slate-700 select-text">${htmlParagraphs.join('')}</div>`;
+        }
+
+        function renderNotesSection(rawNotes) {
+            if (!rawNotes || !rawNotes.toString().trim()) return '';
+            const lines = rawNotes.toString().replace(/\\n/g, '\n').split(/\n+/);
+            const formatted = lines.map(line => {
+                const m = line.trim().match(/^(\d+)[\.\)\-\s:]+\s*(.*)$/);
+                if (m) {
+                    return `<div id="footnote-${m[1]}" class="py-1 px-2 rounded-md text-sm leading-relaxed"><span class="font-bold text-blue-800 mr-1.5">${m[1]}.</span>${m[2]}</div>`;
+                }
+                return `<p class="text-sm leading-relaxed px-2">${line}</p>`;
+            }).join('');
+            return `<div id="notesSection" class="mt-6 bg-blue-50/40 border border-blue-200/50 p-4 rounded-xl text-slate-700 select-text"><h4 class="text-xs font-bold text-blue-900 uppercase tracking-widest mb-2 select-none"><i class="fa-solid fa-circle-info mr-1"></i>${t('notesTitle')}</h4><div class="space-y-1">${formatted}</div></div>`;
         }
 
         function checkCaesuras() {
@@ -335,66 +676,44 @@
                 const elements = document.querySelectorAll('.verse-line-caesura');
                 if (elements.length === 0) return;
 
-                // ÉTAPE 1 : Fixer temporairement la largeur à 100% pour bloquer le rétrécissement dynamique
                 columns.forEach(col => { col.style.width = '100%'; });
-
-                // ÉTAPE 2 : Forcer tous les éléments en ligne unique
                 elements.forEach(el => { el.className = 'verse-line-caesura block caesura-none'; });
                 
-                // ÉTAPE 3 : Première passe de mesure sur base stable
                 const targetClasses = [];
                 elements.forEach(el => {
-                    if (!el.clientHeight) {
-                        targetClasses.push('verse-line-caesura block caesura-none'); return;
-                    }
-                    
+                    if (!el.clientHeight) { targetClasses.push('verse-line-caesura block caesura-none'); return; }
                     const computedStyle = window.getComputedStyle(el);
                     let lineHeight = parseFloat(computedStyle.lineHeight);
-                    if (isNaN(lineHeight)) {
-                        const fontSize = parseFloat(computedStyle.fontSize) || 16;
-                        lineHeight = fontSize * 1.75;
-                    }
-                    
-                    if (el.clientHeight > lineHeight * 1.3) {
-                        targetClasses.push('verse-line-caesura block caesura-split');
-                    } else {
-                        targetClasses.push('verse-line-caesura block caesura-none');
-                    }
+                    if (isNaN(lineHeight)) lineHeight = (parseFloat(computedStyle.fontSize) || 16) * 1.75;
+                    targetClasses.push(el.clientHeight > lineHeight * 1.3 ? 'verse-line-caesura block caesura-split' : 'verse-line-caesura block caesura-none');
                 });
 
-                // ÉTAPE 4 : Application temporaire des césures validées
                 elements.forEach((el, index) => {
-                    if (targetClasses[index] === 'verse-line-caesura block caesura-split') {
-                        el.className = 'verse-line-caesura block caesura-split';
-                    }
+                    if (targetClasses[index] === 'verse-line-caesura block caesura-split') el.className = 'verse-line-caesura block caesura-split';
                 });
 
-                // ÉTAPE 5 : Seconde passe pour détecter le mode 3 lignes (Fallback)
                 elements.forEach((el, index) => {
                     if (targetClasses[index] === 'verse-line-caesura block caesura-split') {
                         const computedStyle = window.getComputedStyle(el);
                         let lineHeight = parseFloat(computedStyle.lineHeight);
-                        if (isNaN(lineHeight)) {
-                            const fontSize = parseFloat(computedStyle.fontSize) || 16;
-                            lineHeight = fontSize * 1.75;
-                        }
-                        if (el.clientHeight > lineHeight * 2.4) {
-                            targetClasses[index] = 'verse-line-caesura block caesura-fallback';
-                        }
+                        if (isNaN(lineHeight)) lineHeight = (parseFloat(computedStyle.fontSize) || 16) * 1.75;
+                        if (el.clientHeight > lineHeight * 2.4) targetClasses[index] = 'verse-line-caesura block caesura-fallback';
                     }
                 });
 
-                // ÉTAPE 6 : Libérer le style inline des colonnes
                 columns.forEach(col => { col.style.width = ''; });
-
-                // ÉTAPE 7 : Rendu final synchronisé
                 elements.forEach((el, index) => { el.className = targetClasses[index]; });
-
             } catch(e) {}
         }
 
         function ensureAbsoluteUrl(url) {
-            if (!url) return ''; let clean = url.trim(); return /^https?:\/\//i.test(clean) ? clean : 'https://' + clean;
+            if (!url) return '';
+            let clean = url.trim();
+            if (/^(https?:\/\/|\/|\.\/|\.\.\/|audio\/|partitions\/)/i.test(clean)) return clean;
+            if (/^[^\/]+\.(mp3|wav|ogg|m4a|aac|pdf)(\?.*)?$/i.test(clean) || /^[a-z0-9_-]+\/[^\/]+\.(mp3|wav|ogg|m4a|aac|pdf)(\?.*)?$/i.test(clean)) {
+                return clean;
+            }
+            return 'https://' + clean;
         }
 
         function getYoutubeEmbedUrl(url) {
@@ -404,23 +723,154 @@
             return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
         }
 
+        // Contrôle du lecteur multi-voix synchronisé
+        function toggleMultiPlay(id) {
+            const a1 = document.getElementById(`mv-${id}-1`);
+            const a2 = document.getElementById(`mv-${id}-2`);
+            const icon = document.getElementById(`mv-${id}-icon`);
+            if (!a1 || !a2) return;
+            if (a1.paused) {
+                a2.currentTime = a1.currentTime;
+                a1.play(); a2.play();
+                icon.className = 'fa-solid fa-pause';
+            } else {
+                a1.pause(); a2.pause();
+                icon.className = 'fa-solid fa-play';
+            }
+        }
+        function setMultiMode(id, mode) {
+            const a1 = document.getElementById(`mv-${id}-1`);
+            const a2 = document.getElementById(`mv-${id}-2`);
+            if (!a1 || !a2) return;
+            a1.muted = (mode === '2');
+            a2.muted = (mode === '1');
+            ['1', '2', 'both'].forEach(m => {
+                const btn = document.getElementById(`mv-${id}-btn-${m}`);
+                if (!btn) return;
+                btn.className = m === mode
+                    ? 'px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-700 text-white shadow-sm transition'
+                    : 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition';
+            });
+        }
+        function seekMulti(id, value) {
+            const a1 = document.getElementById(`mv-${id}-1`);
+            const a2 = document.getElementById(`mv-${id}-2`);
+            if (!a1 || !a2 || !a1.duration) return;
+            const time = (value / 100) * a1.duration;
+            a1.currentTime = time; a2.currentTime = time;
+        }
+        function initMultiProgress(id) {
+            const a1 = document.getElementById(`mv-${id}-1`);
+            const a2 = document.getElementById(`mv-${id}-2`);
+            const bar = document.getElementById(`mv-${id}-bar`);
+            const icon = document.getElementById(`mv-${id}-icon`);
+            if (!a1 || !bar) return;
+            a1.addEventListener('timeupdate', () => {
+                if (a1.duration) bar.value = (a1.currentTime / a1.duration) * 100;
+            });
+            a1.addEventListener('ended', () => {
+                a2.pause(); a1.currentTime = 0; a2.currentTime = 0;
+                bar.value = 0; icon.className = 'fa-solid fa-play';
+            });
+        }
+
+        function renderSheetMusic(rawUrls) {
+            if (!rawUrls) return '';
+            const urls = rawUrls.toString().split(/[\s,;\n]+/).map(u => u.trim()).filter(Boolean);
+            let html = '';
+            urls.forEach(u => {
+                const cleanUrl = ensureAbsoluteUrl(u);
+                if (!/\.pdf(\?.*)?$/i.test(cleanUrl)) return;
+                html += `
+                    <div class="mt-6 bg-slate-50 border border-slate-200 p-4 rounded-xl shadow-sm select-none">
+                        <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                            <h4 class="text-xs font-bold text-slate-800 uppercase tracking-widest"><i class="fa-solid fa-file-pdf text-red-600 mr-1.5"></i>${t('sheetTitle')}</h4>
+                            <a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition">
+                                <i class="fa-solid fa-up-right-from-square"></i> ${t('openSheet')}
+                            </a>
+                        </div>
+                        <div class="hidden md:block w-full h-[520px] rounded-lg overflow-hidden border border-slate-300 bg-white">
+                            <iframe src="${cleanUrl}" class="w-full h-full" frameborder="0"></iframe>
+                        </div>
+                    </div>
+                `;
+            });
+            return html;
+        }
+
         function renderAllMedia(rawUrls) {
             if (!rawUrls) return '';
             const urls = rawUrls.toString().split(/[\s,;\n]+/);
-            let embedHtml = '', audioHtml = '', externalLinksHtml = '', count = 1;
-            urls.forEach(url => {
-                let cleanUrl = url.trim(); if (!cleanUrl) return; cleanUrl = ensureAbsoluteUrl(cleanUrl);
-                const embedUrl = getYoutubeEmbedUrl(cleanUrl); const isAudioFile = /\.(mp3|wav|ogg|m4a|aac)(\?.*)?$/i.test(cleanUrl);
+            let embedHtml = '', audioHtml = '', externalLinksHtml = '', pdfUrls = [], count = 1;
+            const multiIdsToInit = [];
+
+            urls.forEach(raw => {
+                let clean = raw.trim();
+                if (!clean) return;
+
+                // Détection PDF
+                if (/\.pdf(\?.*)?$/i.test(clean)) {
+                    pdfUrls.push(clean);
+                    return;
+                }
+
+                // Détection lecteur multi-voix (voix1.mp3|voix2.mp3) - visible uniquement si débloqué
+                if (clean.includes('|')) {
+                    if (!secretAudioUnlocked) return;
+                    const [u1, u2] = clean.split('|').map(x => ensureAbsoluteUrl(x));
+                    const mvId = `p${count}`;
+                    multiIdsToInit.push(mvId);
+                    audioHtml += `
+                        <div class="mb-5 bg-emerald-50/50 border border-emerald-200 p-4 rounded-xl shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <span class="text-xs font-bold text-emerald-900"><i class="fa-solid fa-sliders text-emerald-600 mr-1"></i> ${t('versionMulti', { n: count })}</span>
+                                <div class="flex gap-1.5">
+                                    <button id="mv-${mvId}-btn-1" onclick="setMultiMode('${mvId}','1')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">${t('voice1')}</button>
+                                    <button id="mv-${mvId}-btn-2" onclick="setMultiMode('${mvId}','2')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">${t('voice2')}</button>
+                                    <button id="mv-${mvId}-btn-both" onclick="setMultiMode('${mvId}','both')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-700 text-white shadow-sm transition">${t('bothVoices')}</button>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button onclick="toggleMultiPlay('${mvId}')" class="w-9 h-9 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white flex items-center justify-center shrink-0 transition">
+                                    <i id="mv-${mvId}-icon" class="fa-solid fa-play"></i>
+                                </button>
+                                <input id="mv-${mvId}-bar" type="range" min="0" max="100" value="0" oninput="seekMulti('${mvId}', this.value)" class="w-full accent-emerald-700">
+                            </div>
+                            <audio id="mv-${mvId}-1" src="${u1}" preload="metadata"></audio>
+                            <audio id="mv-${mvId}-2" src="${u2}" preload="metadata"></audio>
+                        </div>
+                    `;
+                    count++;
+                    return;
+                }
+
+                const cleanUrl = ensureAbsoluteUrl(clean);
+                const embedUrl = getYoutubeEmbedUrl(cleanUrl);
+                const isAudioFile = /\.(mp3|wav|ogg|m4a|aac)(\?.*)?$/i.test(cleanUrl);
+
                 if (embedUrl) {
-                    embedHtml += `<div class="mb-5"><span class="block text-xs font-semibold text-slate-500 mb-1.5"><i class="fa-brands fa-youtube text-red-500 mr-1"></i> Version #${count} (Vidéo)</span><div class="aspect-video w-full rounded-xl overflow-hidden shadow-sm border border-slate-200 bg-black"><iframe class="w-full h-full" src="${embedUrl}" frameborder="0" allowfullscreen></iframe></div></div>`; count++;
+                    embedHtml += `<div class="mb-5"><span class="block text-xs font-semibold text-slate-500 mb-1.5"><i class="fa-brands fa-youtube text-red-500 mr-1"></i> ${t('versionVideo', { n: count })}</span><div class="aspect-video w-full rounded-xl overflow-hidden shadow-sm border border-slate-200 bg-black"><iframe class="w-full h-full" src="${embedUrl}" frameborder="0" allowfullscreen></iframe></div></div>`;
+                    count++;
                 } else if (isAudioFile) {
-                    audioHtml += `<div class="mb-5 bg-slate-50 border border-slate-200 p-4 rounded-xl shadow-sm"><span class="block text-xs font-bold text-slate-500 mb-2.5"><i class="fa-solid fa-volume-high text-emerald-600 mr-1"></i> Version #${count} (Audio)</span><audio controls class="w-full"><source src="${cleanUrl}" type="audio/${cleanUrl.split('.').pop().split('?')[0]}"></audio></div>`; count++;
+                    // Audio local caché derrière le code PIN
+                    if (!secretAudioUnlocked) return;
+                    const ext = cleanUrl.split('.').pop().split('?')[0].toLowerCase();
+                    const mime = ext === 'mp3' ? 'audio/mpeg' : (ext === 'm4a' ? 'audio/mp4' : `audio/${ext}`);
+                    audioHtml += `<div class="mb-5 bg-slate-50 border border-slate-200 p-4 rounded-xl shadow-sm"><span class="block text-xs font-bold text-slate-500 mb-2.5"><i class="fa-solid fa-volume-high text-emerald-600 mr-1"></i> ${t('versionAudio', { n: count })}</span><audio controls preload="metadata" class="w-full"><source src="${cleanUrl}" type="${mime}"></audio></div>`;
+                    count++;
                 } else {
-                    externalLinksHtml += `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition"><i class="fa-solid fa-arrow-up-right-from-square text-emerald-600"></i> Lien #${count}</a>`; count++;
+                    externalLinksHtml += `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition"><i class="fa-solid fa-arrow-up-right-from-square text-emerald-600"></i> ${t('linkLabel', { n: count })}</a>`;
+                    count++;
                 }
             });
-            if (!embedHtml && !audioHtml && !externalLinksHtml) return '';
-            return `<div class="mt-8 border-t border-slate-200 pt-6 select-none"><h4 class="text-sm font-extrabold text-slate-800 mb-4"><i class="fa-solid fa-play text-emerald-700 mr-2"></i>Interprétation & Enregistrements</h4>${embedHtml}${audioHtml}${externalLinksHtml ? `<div class="mt-2"><div class="flex flex-wrap gap-2">${externalLinksHtml}</div></div>` : ''}</div>`;
+
+            if (multiIdsToInit.length) {
+                setTimeout(() => multiIdsToInit.forEach(initMultiProgress), 50);
+            }
+
+            const pdfHtml = pdfUrls.length ? renderSheetMusic(pdfUrls.join('\n')) : '';
+            if (!embedHtml && !audioHtml && !externalLinksHtml) return pdfHtml;
+            return `${pdfHtml}<div class="mt-8 border-t border-slate-200 pt-6 select-none"><h4 class="text-sm font-extrabold text-slate-800 mb-4"><i class="fa-solid fa-play text-emerald-700 mr-2"></i>${t('mediaTitle')}</h4>${embedHtml}${audioHtml}${externalLinksHtml ? `<div class="mt-2"><div class="flex flex-wrap gap-2">${externalLinksHtml}</div></div>` : ''}</div>`;
         }
 
         function selectSong(id) {
@@ -435,6 +885,7 @@
             const lyricsText = getSongField(song, 'Oraiko idazkera');
             const phoneticText = getSongField(song, 'Ahozkatzeko idazkera');
             const translationText = getSongField(song, 'Frantsesera ützülpena');
+            const dedicatedPartition = getSongField(song, 'Partition');
             
             const hasPhonetic = !!phoneticText; const hasTranslation = !!translationText;
 
@@ -442,34 +893,34 @@
             const composer = getSongField(song, 'Hontzalea').toString().trim();
             let creditBlock = '';
             if (author && composer && author.toLowerCase() === composer.toLowerCase()) {
-                creditBlock = `<div class="col-span-2 select-none"><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">Auteur & Compositeur</span><span class="font-semibold text-slate-800 truncate block">${author}</span></div>`;
+                creditBlock = `<div class="col-span-2 select-none min-w-0"><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">${t('authorComposer')}</span><span class="font-semibold text-slate-800 block overflow-x-auto whitespace-nowrap no-scrollbar">${author}</span></div>`;
             } else {
                 creditBlock = `
-                    <div class="select-none"><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">Parolier (Koblakaria)</span><span class="font-semibold text-slate-800 truncate block">${author || '—'}</span></div>
-                    <div class="select-none"><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">Compositeur (Hontzalea)</span><span class="font-semibold text-slate-800 truncate block">${composer || '—'}</span></div>`;
+                    <div class="select-none min-w-0"><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">${t('lyricist')}</span><span class="font-semibold text-slate-800 block overflow-x-auto whitespace-nowrap no-scrollbar">${author || '—'}</span></div>
+                    <div class="select-none min-w-0"><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">${t('composer')}</span><span class="font-semibold text-slate-800 block overflow-x-auto whitespace-nowrap no-scrollbar">${composer || '—'}</span></div>`;
             }
 
             let mobileTabsBar = '';
             if (hasPhonetic || hasTranslation) {
                 mobileTabsBar = `
                     <div class="flex md:hidden border-b border-slate-200 mb-6 p-1 bg-slate-100 rounded-xl select-none">
-                        <button id="tabBtn-lyrics" onclick="switchMobileTab('lyrics')" class="flex-1 text-center py-2 text-xs font-bold rounded-lg transition duration-200 bg-white ${style.accentText} shadow-sm">Paroles</button>
-                        ${hasPhonetic ? `<button id="tabBtn-phonetic" onclick="switchMobileTab('phonetic')" class="flex-1 text-center py-2 text-xs font-bold rounded-lg text-slate-600 transition duration-200">Phonétique</button>` : ''}
-                        ${hasTranslation ? `<button id="tabBtn-translation" onclick="switchMobileTab('translation')" class="flex-1 text-center py-2 text-xs font-bold rounded-lg text-slate-600 transition duration-200">Traduction</button>` : ''}
+                        <button id="tabBtn-lyrics" onclick="switchMobileTab('lyrics')" class="flex-1 text-center py-2 text-xs font-bold rounded-lg transition duration-200 bg-white ${style.accentText} shadow-sm">${t('tabLyrics')}</button>
+                        ${hasPhonetic ? `<button id="tabBtn-phonetic" onclick="switchMobileTab('phonetic')" class="flex-1 text-center py-2 text-xs font-bold rounded-lg text-slate-600 transition duration-200">${t('tabPhonetic')}</button>` : ''}
+                        ${hasTranslation ? `<button id="tabBtn-translation" onclick="switchMobileTab('translation')" class="flex-1 text-center py-2 text-xs font-bold rounded-lg text-slate-600 transition duration-200">${t('tabTranslation')}</button>` : ''}
                     </div>`;
             }
 
             detailPanel.innerHTML = `
                 <div class="flex items-center justify-between md:hidden mb-4 select-none">
-                    <button onclick="goBackToList()" class="flex items-center gap-1 ${style.text} font-extrabold text-sm py-2 px-3 ${style.lightBg} rounded-lg transition"><i class="fa-solid fa-arrow-left"></i> Retour</button>
+                    <button onclick="goBackToList()" class="flex items-center gap-1 ${style.text} font-extrabold text-sm py-2 px-3 ${style.lightBg} rounded-lg transition"><i class="fa-solid fa-arrow-left"></i> ${t('back')}</button>
                 </div>
                 <div class="border-b border-slate-200 pb-5 mb-5 select-none">
                     <h2 class="text-2xl md:text-3xl font-extrabold text-slate-900 w-full text-center md:text-left">${getSongField(song, 'Izenbürüa')}</h2>
                     ${dialect ? `<div class="w-full md:w-auto flex justify-center md:justify-start mt-2"><span class="${style.bg} ${style.text} text-[11px] px-3 py-1 rounded-full font-bold shadow-sm">${dialect}</span></div>` : ''}
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5 text-xs text-slate-600 text-center md:text-left">
                         ${creditBlock}
-                        <div><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">Origine</span><span class="font-semibold text-slate-800 truncate block">${getSongField(song, 'Nonkoa') || '—'}</span></div>
-                        <div><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">Année</span><span class="font-semibold text-slate-800 block">${getSongField(song, 'Urtea') || '—'}</span></div>
+                        <div class="min-w-0"><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">${t('origin')}</span><span class="font-semibold text-slate-800 block overflow-x-auto whitespace-nowrap no-scrollbar">${getSongField(song, 'Nonkoa') || '—'}</span></div>
+                        <div class="min-w-0"><span class="block text-slate-400 text-[9px] font-bold uppercase tracking-wider">${t('year')}</span><span class="font-semibold text-slate-800 block">${getSongField(song, 'Urtea') || '—'}</span></div>
                     </div>
                 </div>
                 ${mobileTabsBar}
@@ -477,31 +928,32 @@
                 <div class="w-full md:overflow-x-auto pb-4 mt-2">
                     <div class="flex flex-col md:flex-row gap-6 items-start">
                         <div id="col-lyrics" class="w-full md:w-max md:min-w-[340px] md:max-w-xl bg-slate-50 p-5 rounded-2xl border border-slate-200/60 shadow-sm shrink-0">
-                            <h3 class="hidden md:flex text-xs font-bold ${style.accentText} uppercase tracking-widest mb-4 border-b border-slate-200 pb-2 justify-between items-center gap-4 select-none"><span>Oraiko idazkera</span><span class="text-[9px] bg-slate-200/50 text-slate-900 px-2 py-0.5 rounded">Basque</span></h3>
+                            <h3 class="hidden md:flex text-xs font-bold ${style.accentText} uppercase tracking-widest mb-4 border-b border-slate-200 pb-2 justify-between items-center gap-4 select-none"><span>${t('colLyricsTitle')}</span><span class="text-[9px] bg-slate-200/50 text-slate-900 px-2 py-0.5 rounded">${t('colLyricsBadge')}</span></h3>
                             ${formatLyrics(lyricsText)}
                         </div>
                         ${hasPhonetic ? `
                         <div id="col-phonetic" class="w-full md:w-max md:min-w-[340px] md:max-w-xl bg-amber-50/30 p-5 rounded-2xl border border-amber-200/50 shadow-sm shrink-0">
-                            <h3 class="hidden md:flex text-xs font-bold text-amber-800 uppercase tracking-widest mb-4 border-b border-amber-200 pb-2 justify-between items-center gap-4 select-none"><span>Ahozkatzeko idazkera</span><span class="text-[9px] bg-amber-100 text-amber-900 px-2 py-0.5 rounded">Phonétique</span></h3>
+                            <h3 class="hidden md:flex text-xs font-bold text-amber-800 uppercase tracking-widest mb-4 border-b border-amber-200 pb-2 justify-between items-center gap-4 select-none"><span>${t('colPhoneticTitle')}</span><span class="text-[9px] bg-amber-100 text-amber-900 px-2 py-0.5 rounded">${t('colPhoneticBadge')}</span></h3>
                             ${formatLyrics(phoneticText)}
                         </div>` : ''}
                         ${hasTranslation ? `
                         <div id="col-translation" class="w-full md:w-max md:min-w-[340px] md:max-w-xl bg-slate-50/50 p-5 rounded-2xl border border-slate-200/60 shadow-sm shrink-0">
-                            <h3 class="hidden md:flex text-xs font-bold text-slate-600 uppercase tracking-widest mb-4 border-b border-slate-200 pb-2 justify-between items-center gap-4 select-none"><span>Traduction</span><span class="text-[9px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded">Français</span></h3>
+                            <h3 class="hidden md:flex text-xs font-bold text-slate-600 uppercase tracking-widest mb-4 border-b border-slate-200 pb-2 justify-between items-center gap-4 select-none"><span>${t('colTranslationTitle')}</span><span class="text-[9px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded">${t('colTranslationBadge')}</span></h3>
                             ${formatLyrics(translationText)}
                         </div>` : ''}
                     </div>
                 </div>
 
-                ${getSongField(song, 'Oharrak') ? `<div class="mt-6 bg-blue-50/40 border border-blue-200/50 p-4 rounded-xl text-slate-700 select-text"><h4 class="text-xs font-bold text-blue-900 uppercase tracking-widest mb-1 select-none"><i class="fa-solid fa-circle-info mr-1"></i>Notes</h4><p class="text-sm leading-relaxed">${getSongField(song, 'Oharrak')}</p></div>` : ''}
+                ${renderNotesSection(getSongField(song, 'Oharrak'))}
+                ${dedicatedPartition ? renderSheetMusic(dedicatedPartition) : ''}
                 ${renderAllMedia(getSongField(song, 'Audio ütürria'))}
             `;
 
             if (window.innerWidth < 768) {
                 switchMobileTab('lyrics');
             } else {
-                ['lyrics', 'phonetic', 'translation'].forEach(t => {
-                    const el = document.getElementById(`col-${t}`);
+                ['lyrics', 'phonetic', 'translation'].forEach(tId => {
+                    const el = document.getElementById(`col-${tId}`);
                     if (el) el.classList.remove('hidden');
                 });
                 setTimeout(checkCaesuras, 50);
@@ -512,7 +964,7 @@
             document.getElementById('sidebar').classList.remove('hidden');
             const detailPanel = document.getElementById('detailPanel');
             detailPanel.className = "hidden md:flex flex-1 bg-slate-50 overflow-y-auto p-4 md:p-8 flex flex-col justify-center items-center text-slate-400 select-none";
-            detailPanel.innerHTML = `<div class="text-center"><i class="fa-solid fa-music text-6xl mb-4 text-slate-200"></i><p class="text-lg font-medium text-slate-500">Sélectionnez une chanson</p></div>`;
+            detailPanel.innerHTML = `<div class="text-center"><i class="fa-solid fa-music text-6xl mb-4 text-slate-200"></i><p class="text-lg font-medium text-slate-500">${t('selectPrompt')}</p></div>`;
             activeSongId = null; renderSongList();
         }
 
@@ -520,11 +972,11 @@
             activeMobileTab = tab;
             const isMobile = window.innerWidth < 768;
             
-            ['lyrics', 'phonetic', 'translation'].forEach(t => {
-                const el = document.getElementById(`col-${t}`);
+            ['lyrics', 'phonetic', 'translation'].forEach(tId => {
+                const el = document.getElementById(`col-${tId}`);
                 if (!el) return;
                 if (isMobile) {
-                    if (tab === t) el.classList.remove('hidden');
+                    if (tab === tId) el.classList.remove('hidden');
                     else el.classList.add('hidden');
                 } else {
                     el.classList.remove('hidden');
@@ -542,8 +994,8 @@
 
         window.addEventListener('resize', () => {
             const isMobile = window.innerWidth < 768;
-            ['lyrics', 'phonetic', 'translation'].forEach(t => {
-                const el = document.getElementById(`col-${t}`);
+            ['lyrics', 'phonetic', 'translation'].forEach(tId => {
+                const el = document.getElementById(`col-${tId}`);
                 if (el && !isMobile) el.classList.remove('hidden');
             });
             if (isMobile) switchMobileTab(activeMobileTab);
@@ -552,6 +1004,7 @@
 
         document.getElementById('searchInput').addEventListener('input', filterSongs);
         document.getElementById('dialectFilter').addEventListener('change', filterSongs);
+        applyTranslations();
         loadData();
     </script>
 </body>
