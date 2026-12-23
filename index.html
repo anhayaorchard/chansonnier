@@ -731,8 +731,13 @@
             if (!a1 || !a2) return;
             if (a1.paused) {
                 a2.currentTime = a1.currentTime;
-                a1.play(); a2.play();
-                icon.className = 'fa-solid fa-pause';
+                Promise.all([a1.play(), a2.play()]).then(() => {
+                    // Resynchronisation immédiate après le démarrage mobile
+                    if (Math.abs(a1.currentTime - a2.currentTime) > 0.05) {
+                        a2.currentTime = a1.currentTime;
+                    }
+                    icon.className = 'fa-solid fa-pause';
+                }).catch(() => {});
             } else {
                 a1.pause(); a2.pause();
                 icon.className = 'fa-solid fa-play';
@@ -759,7 +764,7 @@
             const time = (value / 100) * a1.duration;
             a1.currentTime = time; a2.currentTime = time;
         }
-        function initMultiProgress(id) {
+         function initMultiProgress(id) {
             const a1 = document.getElementById(`mv-${id}-1`);
             const a2 = document.getElementById(`mv-${id}-2`);
             const bar = document.getElementById(`mv-${id}-bar`);
@@ -767,6 +772,10 @@
             if (!a1 || !bar) return;
             a1.addEventListener('timeupdate', () => {
                 if (a1.duration) bar.value = (a1.currentTime / a1.duration) * 100;
+                // Rattrapage automatique si le téléphone décale une piste
+                if (!a1.paused && !a2.paused && Math.abs(a1.currentTime - a2.currentTime) > 0.06) {
+                    a2.currentTime = a1.currentTime;
+                }
             });
             a1.addEventListener('ended', () => {
                 a2.pause(); a1.currentTime = 0; a2.currentTime = 0;
@@ -835,8 +844,8 @@
                                 </button>
                                 <input id="mv-${mvId}-bar" type="range" min="0" max="100" value="0" oninput="seekMulti('${mvId}', this.value)" class="w-full accent-emerald-700">
                             </div>
-                            <audio id="mv-${mvId}-1" src="${u1}" preload="metadata"></audio>
-                            <audio id="mv-${mvId}-2" src="${u2}" preload="metadata"></audio>
+                            <audio id="mv-${mvId}-1" src="${u1}" preload="auto"></audio>
+                            <audio id="mv-${mvId}-2" src="${u2}" preload="auto"></audio>
                         </div>
                     `;
                     count++;
