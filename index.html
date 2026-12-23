@@ -709,7 +709,7 @@
         function ensureAbsoluteUrl(url) {
             if (!url) return '';
             let clean = url.trim();
-            if (/^(https?:\/\/|\/|\.\/|\.\.\/|audio\/|partitions\/|botzak\/)/i.test(clean)) return clean;
+            if (/^(https?:\/\/|\/|\.\/|\.\.\/|audio\/|partizioneak\/|botzak\/)/i.test(clean)) return clean;
             if (/^[^\/]+\.(mp3|wav|ogg|m4a|aac|pdf)(\?.*)?$/i.test(clean) || /^[a-z0-9_-]+\/[^\/]+\.(mp3|wav|ogg|m4a|aac|pdf)(\?.*)?$/i.test(clean)) {
                 return clean;
             }
