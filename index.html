@@ -814,9 +814,8 @@
                     return;
                 }
 
-                // Détection lecteur multi-voix (voix1.mp3|voix2.mp3) - visible uniquement si débloqué
+                // Détection lecteur multi-voix (voix1.mp3|voix2.mp3)
                 if (clean.includes('|')) {
-                    if (!secretAudioUnlocked) return;
                     const [u1, u2] = clean.split('|').map(x => ensureAbsoluteUrl(x));
                     const mvId = `p${count}`;
                     multiIdsToInit.push(mvId);
