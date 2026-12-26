@@ -51,6 +51,15 @@
         .footnote-ref:hover { background-color: #d1fae5; }
         .footnote-highlight { background-color: #fef08a !important; transition: background-color 0.6s ease; }
 
+        /* Phonétique avancée (~n~ -> m en gras bleu quand l'option est activée) */
+        .phonetic-adv .adv-alt { display: none; }
+        body.show-adv-phonetic .phonetic-adv .adv-orig { display: none; }
+        body.show-adv-phonetic .phonetic-adv .adv-alt {
+            display: inline;
+            color: #1d4ed8;
+            font-weight: 800;
+        }
+
         /* Info-bulle au survol des notes sur ordinateur */
         @media (min-width: 768px) {
             .footnote-ref {
@@ -260,6 +269,13 @@
                         <li><em>Bloc encadré en italique</em> : identifie les refrains.</li>
                         <li><strong>Numéros en exposant (¹)</strong> : survolez sur ordinateur ou cliquez sur mobile pour lire la note correspondante.</li>
                     </ul>
+                    <label class="flex items-start gap-2.5 p-3 mt-3 bg-blue-50 border border-blue-200 rounded-lg cursor-pointer">
+                        <input type="checkbox" id="advPhoneticToggle" onchange="toggleAdvPhonetic(this.checked)" class="mt-1 accent-blue-700">
+                        <span class="text-xs text-slate-700">
+                            <strong class="text-blue-700">Activer la phonétique avancée (en bleu)</strong><br>
+                            Transforme les <em>n</em> devant <em>p, b, m</em> en <strong class="text-blue-700">m</strong> selon l'assimilation basque (ex. : <em>non bizi</em> → <em>no<strong class="text-blue-700">m</strong> bizi</em>).
+                        </span>
+                    </label>
                     <h3 class="font-bold text-slate-900 pt-2">Éditer ce texte</h3>
                     <p class="text-xs text-slate-500">Modifiez simplement la clé <code>aboutHtml</code> dans l'objet <code>I18N</code> du fichier <code>index.html</code>.</p>
                 `,
@@ -322,6 +338,13 @@
                         <li><em>Etzana eta koadroan</em>: errepikak (leloak) adierazten ditu.</li>
                         <li><strong>Goi-indize zenbakiak (¹)</strong>: pasatu sagua ordenagailuan edo klikatu mugikorrean oharra irakurtzeko.</li>
                     </ul>
+                    <label class="flex items-start gap-2.5 p-3 mt-3 bg-blue-50 border border-blue-200 rounded-lg cursor-pointer">
+                        <input type="checkbox" id="advPhoneticToggle" onchange="toggleAdvPhonetic(this.checked)" class="mt-1 accent-blue-700">
+                        <span class="text-xs text-slate-700">
+                            <strong class="text-blue-700">Fonetika aurreratua aktibatu (urdinez)</strong><br>
+                            <em>p, b, m</em> aurreko <em>n</em> hizkiak <strong class="text-blue-700">m</strong> bihurtzen ditu (adib.: <em>non bizi</em> → <em>no<strong class="text-blue-700">m</strong> bizi</em>).
+                        </span>
+                    </label>
                 `,
                 pinTitle: 'Audio sarbide aurreratua',
                 pinSubmit: 'Baieztatu',
@@ -389,10 +412,21 @@
         // Modale À propos
         function openAboutModal() {
             document.getElementById('aboutContent').innerHTML = t('aboutHtml');
+            const cb = document.getElementById('advPhoneticToggle');
+            if (cb) cb.checked = document.body.classList.contains('show-adv-phonetic');
             document.getElementById('aboutModal').classList.remove('hidden');
         }
         function closeAboutModal() {
             document.getElementById('aboutModal').classList.add('hidden');
+        }
+
+        // Option phonétique avancée (~n~ -> m en gras bleu)
+        function toggleAdvPhonetic(enabled) {
+            document.body.classList.toggle('show-adv-phonetic', enabled);
+            localStorage.setItem('chansonnier_adv_phonetic', enabled ? 'true' : 'false');
+        }
+        if (localStorage.getItem('chansonnier_adv_phonetic') === 'true') {
+            document.body.classList.add('show-adv-phonetic');
         }
 
         // Déblocage secret audio local (5 clics sur le titre)
@@ -671,6 +705,14 @@
             builtParagraphsText = builtParagraphsText.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>'); 
             builtParagraphsText = builtParagraphsText.replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
             builtParagraphsText = builtParagraphsText.replace(/\[([^\]]+)\]/g, '<u>$1</u>');
+
+            // ÉTAPE 4 : Phonétique avancée (~n~ affiche "n" par défaut, puis "m" en gras bleu si l'option est cochée)
+            builtParagraphsText = builtParagraphsText.replace(/~([^~]+)~/g, (match, val) => {
+                const clean = val.trim();
+                const isN = clean.toLowerCase() === 'n';
+                const alt = isN ? (clean === 'N' ? 'M' : 'm') : clean;
+                return `<span class="phonetic-adv"><span class="adv-orig">${clean}</span><span class="adv-alt">${alt}</span></span>`;
+            });
 
             const paragraphs = builtParagraphsText.split(/\n\n+/);
             const htmlParagraphs = paragraphs.map(p => {
